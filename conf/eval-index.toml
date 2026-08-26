@@ -1,0 +1,5 @@
+# eval-index settings
+reports_dir = "examples/reports"
+out_file = "index.html"
+title = "Local eval reports"
+include_pending = false
