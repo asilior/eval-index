@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=../lib/index.sh
+source "$ROOT_DIR/lib/index.sh"
+
+usage() {
+  cat <<'USAGE'
+usage: eval-index [options]
+
+Build a static HTML index for local evaluation reports.
+
+Options:
+  --config PATH      TOML settings file (default: conf/eval-index.toml)
+  --reports DIR      report directory containing *.json
+  --out FILE         output HTML path
+  --title TEXT       page heading
+  --include-pending  include reports with status=pending
+  -h, --help         show this help
+USAGE
+}
+
+main() {
+  local config="$ROOT_DIR/conf/eval-index.toml"
+  local reports=""
+  local out=""
+  local title=""
+  local include_pending=""
+
+  while (($# > 0)); do
+    case "$1" in
+      --config)
+        if [[ $# -lt 2 ]]; then
+          printf 'missing value for --config\n' >&2
+          return 2
+        fi
+        config=$2
+        shift 2
+        ;;
+      --reports)
+        if [[ $# -lt 2 ]]; then
+          printf 'missing value for --reports\n' >&2
+          return 2
+        fi
+        reports=$2
+        shift 2
+        ;;
+      --out)
+        if [[ $# -lt 2 ]]; then
+          printf 'missing value for --out\n' >&2
+          return 2
+        fi
+        out=$2
+        shift 2
+        ;;
+      --title)
+        if [[ $# -lt 2 ]]; then
+          printf 'missing value for --title\n' >&2
+          return 2
+        fi
+        title=$2
+        shift 2
+        ;;
+      --include-pending)
+        include_pending="true"
+        shift
+        ;;
+      -h|--help)
+        usage
+        return 0
+        ;;
+      *)
+        printf 'unknown option: %s\n' "$1" >&2
+        usage >&2
+        return 2
+        ;;
+    esac
+  done
+
+  if ! load_config "$config"; then
+    return 1
+  fi
+  if [[ -n "$reports" ]]; then
+    REPORTS_DIR=$reports
+  fi
+  if [[ -n "$out" ]]; then
+    OUT_FILE=$out
+  fi
+  if [[ -n "$title" ]]; then
+    TITLE=$title
+  fi
+  if [[ -n "$include_pending" ]]; then
+    INCLUDE_PENDING=$include_pending
+  fi
+  if ! validate_settings; then
+    return 1
+  fi
+  if ! build_index; then
+    return 1
+  fi
+  if [[ $REPORT_COUNT -eq 1 ]]; then
+    printf 'wrote %s (1 report)\n' "$OUT_FILE"
+  else
+    printf 'wrote %s (%d reports)\n' "$OUT_FILE" "$REPORT_COUNT"
+  fi
+}
+
+main "$@"
